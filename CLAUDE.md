@@ -8,7 +8,7 @@ Personal LaTeX class and package files. The working/development directory is `~/
 
 ## Compilation
 
-All classes require **LuaLaTeX** (not pdflatex or xelatex) because `wrp.sty` loads `unicode-math`. For documents with a bibliography, use biber:
+**LuaLaTeX is preferred**. LuaLaTeX and XeLaTeX load `fontspec` and `unicode-math` with STIX Two Text and STIX Two Math as the defaults; pdfLaTeX falls back to `lmodern` with T1 font encoding and `amssymb`. Guard any document-level `\setmainfont` / `\setmathfont` settings with `\ifpdftex\else ... \fi` to retain pdfLaTeX compatibility. For documents with a bibliography, use biber:
 
 ```
 lualatex file.tex && biber file && lualatex file.tex && lualatex file.tex
@@ -24,7 +24,7 @@ Loaded by all three classes via `\RequirePackage[text]{wrp}`. It provides:
 - Theorem environments (`theorem`, `lemma`, `proposition`, `assumption`, `corollary`, `definition`, `fact`, `conjecture`, `example`, `remark`, `note`)
 - Two toggles (off by default): `printFileName` and `printTripleBracket`
 - The `filename` environment (wraps content, only prints when `printFileName` is toggled on)
-- The `[text]` option loads enumitem, lmodern, fancyhdr, tocloft, and biblatex-chicago (authordate, biber backend)
+- The `[text]` option loads enumitem, fancyhdr, tocloft, and biblatex-chicago (authordate, biber backend)
 
 ### Three document classes
 
@@ -57,8 +57,6 @@ All extend `article`, load `wrp` with `[text]`, use identical margin/spacing/sec
 ```latex
 \documentclass[english,11pt]{wr-note}   % or wr-memo / wr-article
 \addbibresource{Bib.bib}
-\setmainfont{STIX Two Text}
-\setmathfont{STIX Two Math}
 \toggletrue{printFileName}
 \project{Course or project name}
 \title{Document title}

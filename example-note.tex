@@ -4,11 +4,12 @@
 
 \addbibresource{Bib.bib}
 
-%%% Font ---
-% \usepackage{fontspec}
-% \usepackage{unicode-math}
-\setmainfont{STIX Two Text}
-\setmathfont{STIX Two Math}
+%%% Font override ---
+% Uncomment this block to replace the STIX Two defaults (LuaLaTeX / XeLaTeX).
+% \ifpdftex\else
+%   \setmainfont{Libertinus Serif}
+%   \setmathfont{Libertinus Math}
+% \fi
 
 %%% Spacing --- 
 \setstretch{1.1} % line spacing

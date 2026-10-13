@@ -1,5 +1,5 @@
 \NeedsTeXFormat{LaTeX2e}
-\ProvidesPackage{wrp}[2026-04-11 My Package]
+\ProvidesPackage{wrp}[2026-10-13 My Package]
 
 %% Core Packages for Text and Slides --------------------
 \RequirePackage{graphicx,babel} % graphics, locale
@@ -10,9 +10,14 @@
 \ifpdftex
     \RequirePackage[T1]{fontenc}
     \RequirePackage[utf8]{inputenc}
+    \RequirePackage{lmodern} % Latin Modern text and math for pdfLaTeX
     \RequirePackage{amssymb} % provides \mathbb for pdfLaTeX
 \else
-    \RequirePackage{unicode-math} % math (LuaLaTeX / XeLaTeX)
+    \RequirePackage{fontspec} % OpenType text fonts (LuaLaTeX / XeLaTeX)
+    \RequirePackage{unicode-math} % OpenType math fonts (LuaLaTeX / XeLaTeX)
+    % Default fonts; documents can override these in their preamble.
+    \setmainfont{STIX Two Text}
+    \setmathfont{STIX Two Math}
 \fi
 \RequirePackage{csquotes} % after inputenc
 \RequirePackage{amsthm,xfrac} % math II
@@ -134,7 +139,7 @@
 \ProcessOptions\relax
 
 \ifmypkg@text
-    \RequirePackage{enumitem,lmodern,fancyhdr,tocloft}
+    \RequirePackage{enumitem,fancyhdr,tocloft}
 
     
     %%% Biblatex ---
