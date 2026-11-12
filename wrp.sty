@@ -1,5 +1,5 @@
 \NeedsTeXFormat{LaTeX2e}
-\ProvidesPackage{wrp}[2026-10-13 My Package]
+\ProvidesPackage{wrp}[2026-11-11 My Package]
 
 %% Core Packages for Text and Slides --------------------
 \RequirePackage{graphicx,babel} % graphics, locale
@@ -22,8 +22,7 @@
 \RequirePackage{csquotes} % after inputenc
 \RequirePackage{amsthm,xfrac} % math II
 \RequirePackage{environ,etoolbox,xspace} % create environments
-\RequirePackage[realmainfile,abspath]{currfile} % get file name
-\RequirePackage{shellesc,catchfile} % get Overleaf project
+\RequirePackage[realmainfile]{currfile} % get file name
 \RequirePackage{titlesec,titling,multicol} % custom section, title, multi columns
 \RequirePackage[en-GB]{datetime2} % get date, time
 \RequirePackage{longtable,booktabs,array} % for table across pages
@@ -31,6 +30,7 @@
 \RequirePackage[pdfusetitle,colorlinks,allcolors=blue,pdfencoding=auto,psdextra]{hyperref} % links
 \RequirePackage{bookmark} % robust PDF bookmark handling (load after hyperref)
 \RequirePackage{tikz,pgfplots} % figures
+\pgfplotsset{compat=1.18} % current pgfplots behaviour; silences compatibility-mode warning
 
 %% Math in section titles -------------------------------------
 %% Goal: let users write e.g. \section{case of $\alpha = 0$} without
@@ -143,7 +143,7 @@
 
     
     %%% Biblatex ---
-    \usepackage[authordate,backend=biber,natbib,footmarkoff,
+    \RequirePackage[authordate,backend=biber,natbib,footmarkoff,
                 eprint=false,url=false,dashed=false,isbn=false, 
                 maxcitenames=4,maxbibnames=99,noibid,ibidtracker=false,
                 idemtracker=false,pagetracker=false,citetracker=false,

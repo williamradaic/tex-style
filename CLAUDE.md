@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Repository purpose
 
-Personal LaTeX class and package files. The working/development directory is `~/phd/tools/tex-style/`; the TeX install path (where the TeX engine finds them) is a separate clone at `~/Library/texmf/tex/latex/tex-style/`. After editing class or package files, changes must be manually synced to the install path for compiled documents to pick them up.
+Personal LaTeX class and package files. The working directory is `~/phd/tools/tex-style/`. TeX finds the files through the symlink `~/Library/TinyTeX/texmf-local/tex/latex/wr-style -> ~/phd/tools/tex-style`, so edits take effect immediately in every local document; no syncing is needed. Copies bundled inside individual projects (e.g. a project-local `tex-style/` folder or Overleaf uploads) do not update automatically.
 
 ## Compilation
 
