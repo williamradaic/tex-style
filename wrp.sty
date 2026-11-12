@@ -16,8 +16,16 @@
     \RequirePackage{fontspec} % OpenType text fonts (LuaLaTeX / XeLaTeX)
     \RequirePackage{unicode-math} % OpenType math fonts (LuaLaTeX / XeLaTeX)
     % Default fonts; documents can override these in their preamble.
-    \setmainfont{STIX Two Text}
-    \setmathfont{STIX Two Math}
+    % Loaded by file name (TeX Live's stix2-otf), not by family name:
+    % on macOS, "STIX Two Text" resolves to the system variable font,
+    % which has no usable bold, so \textbf silently fell back to regular.
+    \setmainfont{STIXTwoText}[
+      Extension      = .otf,
+      UprightFont    = *-Regular,
+      BoldFont       = *-Bold,         % use *-SemiBold for a lighter bold
+      ItalicFont     = *-Italic,
+      BoldItalicFont = *-BoldItalic]   % or *-SemiBoldItalic
+    \setmathfont{STIXTwoMath-Regular.otf}
 \fi
 \RequirePackage{csquotes} % after inputenc
 \RequirePackage{amsthm,xfrac} % math II
