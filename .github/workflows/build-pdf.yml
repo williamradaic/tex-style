@@ -45,12 +45,12 @@ jobs:
       expected: ${{ steps.compile.outputs.expected }}
       roots: ${{ steps.compile.outputs.roots }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       # The style files. Hidden folder name so it is never mistaken for a
       # document folder; found through TEXINPUTS below (no copying needed,
       # because env vars work normally inside a job-level container).
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           repository: williamradaic/tex-style
           ref: ${{ inputs.tex-style-ref }}
@@ -114,7 +114,7 @@ jobs:
             echo "roots=$(echo $roots)"   # unquoted echo: newlines -> spaces
           } >> "$GITHUB_OUTPUT"
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: pdfs
           path: dist/
@@ -148,9 +148,9 @@ jobs:
       ROOTS: ${{ needs.build.outputs.roots }}
     steps:
       # Only needed for the .gitignore check below; shallow, so it's quick.
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v7
         continue-on-error: true   # no artifact when every document failed
         with:
           name: pdfs
