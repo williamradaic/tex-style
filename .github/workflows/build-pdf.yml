@@ -1,0 +1,219 @@
+# Reusable workflow: compile every root LaTeX document in the calling repo and
+# publish the PDFs as assets of a rolling GitHub Release tagged `latest`.
+# Release assets are not part of git history, so PDFs never need to be committed.
+#
+# Call it from another repo with a small workflow (see README.md):
+#   jobs:
+#     build:
+#       uses: williamradaic/tex-style/.github/workflows/build-pdf.yml@main
+#
+# Links for each repo:
+#   https://github.com/<owner>/<repo>/releases/latest
+#   https://github.com/<owner>/<repo>/releases/download/latest/<name>.pdf
+#
+# Filenames are assumed to have no spaces (lowercase-hyphenated convention).
+
+name: build-pdf
+
+on:
+  workflow_call:
+    inputs:
+      exclude:
+        description: >-
+          Extra space-separated directory names to skip when looking for root
+          documents (local, overleaf, dropbox and build are always skipped).
+        type: string
+        default: ''
+      tex-style-ref:
+        description: Branch, tag or SHA of tex-style to compile against.
+        type: string
+        default: main
+
+jobs:
+  # ---------------------------------------------------------------------------
+  # Compile. Runs inside the full TeX Live image (LuaLaTeX, biber, STIX Two),
+  # so it matches the local setup: ~/.latexmkrc uses LuaLaTeX ($pdf_mode = 4).
+  # ---------------------------------------------------------------------------
+  build:
+    runs-on: ubuntu-latest
+    container: texlive/texlive:latest
+    permissions:
+      contents: read
+    outputs:
+      built: ${{ steps.compile.outputs.built }}
+      failed: ${{ steps.compile.outputs.failed }}
+      expected: ${{ steps.compile.outputs.expected }}
+      roots: ${{ steps.compile.outputs.roots }}
+    steps:
+      - uses: actions/checkout@v4
+
+      # The style files. Hidden folder name so it is never mistaken for a
+      # document folder; found through TEXINPUTS below (no copying needed,
+      # because env vars work normally inside a job-level container).
+      - uses: actions/checkout@v4
+        with:
+          repository: williamradaic/tex-style
+          ref: ${{ inputs.tex-style-ref }}
+          path: .tex-style
+
+      - name: Compile root documents
+        id: compile
+        env:
+          EXCLUDE: ${{ inputs.exclude }}
+        run: |
+          set -u
+          # `//` = search subfolders too; trailing `:` = then TeX's default paths.
+          export TEXINPUTS="$GITHUB_WORKSPACE/.tex-style//:"
+          export BSTINPUTS="$GITHUB_WORKSPACE/.tex-style//:"
+
+          # Root documents: .tex files with a line starting \documentclass,
+          # minus subfiles children (\documentclass[main.tex]{subfiles}),
+          # which are compiled as part of their parent.
+          prune=""
+          for d in .git .tex-style local overleaf dropbox build $EXCLUDE; do
+            prune="$prune -name $d -o"
+          done
+          roots=$(find . -type d \( ${prune% -o} \) -prune -o -name '*.tex' -print \
+                    | sed 's|^\./||' | sort \
+                    | xargs -r grep -l '^[[:space:]]*\\documentclass' \
+                    | xargs -r grep -L '^[[:space:]]*\\documentclass.*{subfiles}' || true)
+          echo "Root documents:"; echo "$roots"
+
+          # Asset name: the file's basename (ps1.tex -> ps1.pdf) for short,
+          # phone-friendly links; the full path with / -> - if two roots share
+          # a basename (slides/week-3.tex -> slides-week-3.pdf).
+          dupes=$(for f in $roots; do basename "$f"; done | sort | uniq -d)
+          asset_name() {
+            b=$(basename "$1" .tex)
+            if echo "$dupes" | grep -qx "$b.tex"; then echo "${1%.tex}" | tr / -; else echo "$b"; fi
+          }
+
+          mkdir -p dist
+          built=""; failed=""; expected=""
+          for f in $roots; do
+            name="$(asset_name "$f").pdf"
+            expected="$expected $name"
+            echo "::group::$f"
+            # -cd: run in the document's folder (relative \input / figure paths).
+            # -halt-on-error so a broken doc fails fast instead of looping.
+            if latexmk -lualatex -cd -interaction=nonstopmode -halt-on-error \
+                 -file-line-error "$f" && [ -f "${f%.tex}.pdf" ]; then
+              cp "${f%.tex}.pdf" "dist/$name"
+              built="$built $name"
+            else
+              echo "::error file=$f::LaTeX build failed for $f"
+              failed="$failed $f"
+            fi
+            echo "::endgroup::"
+          done
+
+          {
+            echo "built=${built# }"
+            echo "failed=${failed# }"
+            echo "expected=${expected# }"
+            echo "roots=$(echo $roots)"   # unquoted echo: newlines -> spaces
+          } >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pdfs
+          path: dist/
+          if-no-files-found: ignore
+          retention-days: 7
+
+  # ---------------------------------------------------------------------------
+  # Publish. Separate job on the plain runner, which has the gh CLI.
+  # Updates the release in place rather than deleting and recreating it, so:
+  #   - the download links never 404 mid-run;
+  #   - a document that fails to compile keeps its last good PDF (flagged in
+  #     the release notes) instead of disappearing;
+  #   - assets for documents that no longer exist are removed.
+  # ---------------------------------------------------------------------------
+  publish:
+    needs: build
+    # Only after a completed build: document errors are handled inside the
+    # build job, so a failed build job means infrastructure trouble, and then
+    # the release is left untouched.
+    if: ${{ needs.build.result == 'success' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: latest
+      BUILT: ${{ needs.build.outputs.built }}
+      FAILED: ${{ needs.build.outputs.failed }}
+      EXPECTED: ${{ needs.build.outputs.expected }}
+      ROOTS: ${{ needs.build.outputs.roots }}
+    steps:
+      # Only needed for the .gitignore check below; shallow, so it's quick.
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        continue-on-error: true   # no artifact when every document failed
+        with:
+          name: pdfs
+          path: dist
+
+      # Annotations only (yellow warnings on the run page); never fails the run.
+      - name: Warn about compiled PDFs that git would pick up
+        run: |
+          for tex in $ROOTS; do
+            pdf="${tex%.tex}.pdf"
+            if git ls-files --error-unmatch "$pdf" >/dev/null 2>&1; then
+              echo "::warning file=$pdf::$pdf is tracked in git; it is now published as a release asset instead (untrack with: git rm --cached $pdf)"
+            elif ! git check-ignore -q "$pdf"; then
+              echo "::warning::$pdf is not in .gitignore; add the line /$pdf"
+            fi
+          done
+
+      - name: Update the "latest" release
+        run: |
+          set -euo pipefail
+          short="${GITHUB_SHA::7}"
+
+          # Create the release on first run; afterwards move its tag to this commit.
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh api -X PATCH "repos/$GH_REPO/git/refs/tags/$TAG" \
+              -f sha="$GITHUB_SHA" -F force=true >/dev/null
+          else
+            gh release create "$TAG" --target "$GITHUB_SHA" --title "Latest build" \
+              --notes "First build" --latest
+          fi
+
+          # Upload fresh PDFs, replacing same-named assets.
+          if [ -n "$BUILT" ]; then
+            (cd dist && gh release upload "$TAG" $BUILT --clobber)
+          fi
+
+          # Drop assets whose source document is gone (renamed or deleted).
+          # Skipped if no roots were found at all, so a detection glitch can
+          # never wipe the release.
+          [ -n "$EXPECTED" ] && for asset in $(gh release view "$TAG" --json assets -q '.assets[].name'); do
+            case " $EXPECTED " in
+              *" $asset "*) ;;
+              *) echo "Removing stale asset $asset"; gh release delete-asset "$TAG" "$asset" --yes ;;
+            esac
+          done
+
+          # Release notes: which commit, what built, what failed.
+          {
+            echo "Built from $short ($(date -u '+%Y-%m-%d %H:%M UTC'))."
+            echo
+            [ -n "$BUILT" ] && echo "**Updated:** $BUILT"
+            if [ -n "$FAILED" ]; then
+              echo
+              echo "**Failed to compile (previous PDF kept, if any):** $FAILED"
+              echo
+              echo "Log: $GITHUB_SERVER_URL/$GH_REPO/actions/runs/$GITHUB_RUN_ID"
+            fi
+          } > notes.md
+          gh release edit "$TAG" --notes-file notes.md --latest
+
+          # Make the run red (and send GitHub's failure email) if any doc broke,
+          # after the PDFs that did compile have been published.
+          if [ -n "$FAILED" ]; then
+            echo "::error::Failed: $FAILED"
+            exit 1
+          fi
